@@ -13,9 +13,12 @@ import '../widgets/section.dart';
 import '../widgets/site_hero.dart';
 import '../widgets/ui.dart';
 import 'biblia_screen.dart';
+import 'escalas_screen.dart' show loadSchedules, myMembership, statusPill;
+import '../widgets/header_actions.dart' show HeaderActions;
 import 'login_screen.dart';
 
 part 'public_home_desktop.dart';
+part 'public_home_member.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -115,16 +118,21 @@ Future<_HomeData> _loadHome() async {
 }
 
 class PublicHome extends StatelessWidget {
-  const PublicHome({super.key, required this.session, this.onLogin});
+  const PublicHome({super.key, required this.session, this.onLogin, this.onOpen});
   final AppSession session;
   final VoidCallback? onLogin;
+  /// Na área logada: abre um módulo do menu (Agenda, Avisos, Louvor...).
+  final ValueChanged<Feature?>? onOpen;
 
   @override
   Widget build(BuildContext context) {
     final pad = hPad(context);
     final t = Theme.of(context).textTheme;
     final desk = MediaQuery.sizeOf(context).width >= 1024;
-    if (desk) return _DesktopHome(session: session, onLogin: onLogin);
+    if (desk) {
+      return _DesktopHome(session: session, onLogin: onLogin, onOpen: onOpen);
+    }
+    final user = session.user;
     return ListView(
       padding: EdgeInsets.fromLTRB(pad, 0, pad, 40),
       children: [
@@ -138,7 +146,7 @@ class PublicHome extends StatelessWidget {
               child: Text('CEM Peruíbe',
                   style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
             ),
-            const ThemeToggle(),
+            if (user != null) const HeaderActions() else const ThemeToggle(),
             if (onLogin != null) ...[
               const SizedBox(width: 8),
               FilledButton.tonal(style: FilledButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: onLogin, child: const Text('Entrar')),
@@ -151,6 +159,7 @@ class PublicHome extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (!desk) _MobileIntro(settings: d.settings, live: d.live),
+              if (user != null) _MemberArea(user: user, onOpen: onOpen, desk: false),
               if (desk)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),

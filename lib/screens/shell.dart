@@ -9,7 +9,6 @@ import '../widgets/ui.dart';
 import 'admin_screen.dart';
 import 'agenda_screen.dart';
 import 'avisos_screen.dart';
-import 'home_screen.dart';
 import 'louvor_screen.dart';
 import 'biblia_screen.dart';
 import 'midia_screen.dart';
@@ -44,9 +43,10 @@ class _ShellState extends State<Shell> {
   Widget _build(Feature? f) {
     switch (f) {
       case null:
-        return HomeScreen(session: widget.session, onOpen: _goTo);
       case Feature.igreja:
-        return PublicHome(session: widget.session);
+        return SafeArea(
+            bottom: false,
+            child: PublicHome(session: widget.session, onOpen: _goTo));
       case Feature.biblia:
         return const BibliaScreen(embedded: true);
       case Feature.eventos:
@@ -74,7 +74,11 @@ class _ShellState extends State<Shell> {
   @override
   Widget build(BuildContext context) {
     final user = widget.session.user!;
-    final items = <Feature?>[null, ...Feature.values.where(user.can)];
+    // A página da igreja é o Início; a aba "Igreja" separada saiu do menu.
+    final items = <Feature?>[
+      null,
+      ...Feature.values.where((f) => f != Feature.igreja && user.can(f))
+    ];
     if (!items.contains(_current)) _current = null;
 
     final dests = [
@@ -378,7 +382,7 @@ class _WebBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = MediaQuery.sizeOf(context).width;
-    final maxInline = w >= 1400 ? 9 : (w >= 1200 ? 7 : 5);
+    final maxInline = w >= 1400 ? 7 : (w >= 1200 ? 6 : 4);
     final inline = dests.take(maxInline).toList();
     final rest = dests.skip(maxInline).toList();
     final restSelected = rest.any((d) => d.f == current);

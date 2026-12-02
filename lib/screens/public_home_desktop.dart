@@ -88,9 +88,10 @@ class _ArrowLinkState extends State<_ArrowLink> {
 }
 
 class _DesktopHome extends StatelessWidget {
-  const _DesktopHome({required this.session, this.onLogin});
+  const _DesktopHome({required this.session, this.onLogin, this.onOpen});
   final AppSession session;
   final VoidCallback? onLogin;
+  final ValueChanged<Feature?>? onOpen;
 
   @override
   Widget build(BuildContext context) => ColoredBox(
@@ -135,8 +136,12 @@ class _DesktopHome extends StatelessWidget {
                       ),
                     const SizedBox(height: 72),
                     _VisitBand(settings: d.settings, live: d.live),
-                    const SizedBox(height: 96),
-                    const _Contain(child: _DeskEvents()),
+                    if (session.user != null) ...[
+                      const SizedBox(height: 96),
+                      _Contain(
+                          child: _MemberArea(
+                              user: session.user!, onOpen: onOpen, desk: true)),
+                    ],
                     if (d.news.isNotEmpty) ...[
                       const SizedBox(height: 96),
                       _Contain(child: _DeskNews(items: d.news)),
@@ -381,51 +386,33 @@ class _BandDeco extends CustomPainter {
 
 // ─────────────────────────── Próximos eventos ───────────────────────────
 
-class _DeskEvents extends StatelessWidget {
-  const _DeskEvents();
+class _DeskEventsView extends StatelessWidget {
+  const _DeskEventsView(
+      {required this.list, required this.action, required this.onAction});
+  final List<Map<String, dynamic>> list;
+  final String action;
+  final VoidCallback onAction;
   @override
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _DeskHeading('Próximos eventos',
-              action: 'Agenda completa',
-              onAction: () => _openSub(context, 'Eventos', const _EventosList())),
-          _Async<List<Map<String, dynamic>>>(
-            load: () async => (await _db
-                    .from('church_events')
-                    .select()
-                    .gte(
-                        'starts_at',
-                        DateTime.now()
-                            .subtract(const Duration(hours: 2))
-                            .toUtc()
-                            .toIso8601String())
-                    .order('starts_at')
-                    .limit(4))
-                .cast<Map<String, dynamic>>(),
-            builder: (c, list) {
-              if (list.isEmpty) {
-                return Text('A agenda dos próximos dias aparece aqui.',
-                    style: TextStyle(
-                        fontSize: 17, color: AppColors.mutedForeground));
-              }
-              return IntrinsicHeight(
-                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  for (var i = 0; i < 4; i++) ...[
-                    if (i > 0) const SizedBox(width: 28),
-                    Expanded(
-                      child: i < list.length
-                          ? _EventCol(
-                              e: list[i],
-                              onTap: () =>
-                                  _openSub(c, 'Eventos', const _EventosList()))
-                          : const SizedBox(),
-                    ),
-                  ],
-                ]),
-              );
-            },
-          ),
+          _DeskHeading('Próximos encontros', action: action, onAction: onAction),
+          if (list.isEmpty)
+            Text('A agenda dos próximos dias aparece aqui.',
+                style: TextStyle(fontSize: 17, color: AppColors.mutedForeground))
+          else
+            IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (var i = 0; i < 4; i++) ...[
+                  if (i > 0) const SizedBox(width: 28),
+                  Expanded(
+                    child: i < list.length
+                        ? _EventCol(e: list[i], onTap: onAction)
+                        : const SizedBox(),
+                  ),
+                ],
+              ]),
+            ),
         ],
       );
 }
