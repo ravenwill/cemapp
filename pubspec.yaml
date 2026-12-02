@@ -68,6 +68,8 @@ flutter:
   assets:
     - assets/biblia_arc.json
     - assets/biblia_nvi.json
+    - assets/biblia_ara.json
+    - assets/biblia_kja.json
 
   # To add assets to your application, add an assets section, like this:
   # assets:

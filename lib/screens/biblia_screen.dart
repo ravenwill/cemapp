@@ -26,6 +26,8 @@ const _nomes = [
 /// Versões disponíveis no app (JSON em assets/, formato thiagobodruk/biblia).
 enum BibleVersion {
   nvi('NVI', 'Nova Versão Internacional', 'assets/biblia_nvi.json'),
+  ara('ARA', 'Almeida Revista e Atualizada', 'assets/biblia_ara.json'),
+  kja('KJA', 'King James Atualizada', 'assets/biblia_kja.json'),
   arc('ARC', 'Almeida Revista e Corrigida', 'assets/biblia_arc.json');
 
   const BibleVersion(this.sigla, this.nome, this.asset);
@@ -57,7 +59,7 @@ class _Bible {
   }
 }
 
-/// Bíblia dentro do app, com troca de versão (NVI / ARC).
+/// Bíblia dentro do app, com troca de versão (NVI / ARA / KJA / ARC).
 class BibliaScreen extends StatefulWidget {
   const BibliaScreen({super.key, this.embedded = false});
   final bool embedded;
@@ -109,15 +111,28 @@ class _BibliaScreenState extends State<BibliaScreen> {
     }
   }
 
-  Widget _versionPicker() => SegmentedButton<BibleVersion>(
-        showSelectedIcon: false,
-        style: const ButtonStyle(visualDensity: VisualDensity.compact),
-        segments: [
+  Widget _versionPicker() => PopupMenuButton<BibleVersion>(
+        tooltip: 'Trocar versão',
+        initialValue: _ver,
+        onSelected: _setVersion,
+        itemBuilder: (_) => [
           for (final v in BibleVersion.values)
-            ButtonSegment(value: v, label: Text(v.sigla), tooltip: v.nome),
+            PopupMenuItem(
+                value: v,
+                child: Text('${v.sigla} · ${v.nome}',
+                    style: TextStyle(
+                        fontWeight:
+                            v == _ver ? FontWeight.w800 : FontWeight.w400))),
         ],
-        selected: {_ver},
-        onSelectionChanged: (s) => _setVersion(s.first),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(_ver.sigla,
+                style: TextStyle(
+                    fontWeight: FontWeight.w800, color: AppColors.primary)),
+            Icon(Icons.arrow_drop_down, color: AppColors.primary),
+          ]),
+        ),
       );
 
   void _back() {
