@@ -442,7 +442,6 @@ class _EventColState extends State<_EventCol> {
         onTap: widget.onTap,
         child: Semantics(
           button: true,
-          label: e['title'] as String,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             curve: kEase,
@@ -584,7 +583,6 @@ class _ExploreItemState extends State<_ExploreItem> {
         onTap: widget.onTap,
         child: Semantics(
           button: true,
-          label: widget.title,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 220),
             curve: kEase,
