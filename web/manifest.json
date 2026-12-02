@@ -1,6 +1,6 @@
 {
-    "name": "CEMAPP - CEM Peruíbe",
-    "short_name": "CEMAPP",
+    "name": "CEM Peruíbe",
+    "short_name": "CEM Peruíbe",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#F4F6FA",
