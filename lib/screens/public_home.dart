@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -12,6 +14,8 @@ import '../widgets/site_hero.dart';
 import '../widgets/ui.dart';
 import 'biblia_screen.dart';
 import 'login_screen.dart';
+
+part 'public_home_desktop.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -120,6 +124,7 @@ class PublicHome extends StatelessWidget {
     final pad = hPad(context);
     final t = Theme.of(context).textTheme;
     final desk = MediaQuery.sizeOf(context).width >= 1024;
+    if (desk) return _DesktopHome(session: session, onLogin: onLogin);
     return ListView(
       padding: EdgeInsets.fromLTRB(pad, 0, pad, 40),
       children: [
