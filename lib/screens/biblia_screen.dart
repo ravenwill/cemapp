@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../theme/app_theme.dart';
 import '../widgets/glass.dart';
@@ -24,26 +23,41 @@ const _nomes = [
   'Apocalipse',
 ];
 
+/// Versões disponíveis no app (JSON em assets/, formato thiagobodruk/biblia).
+enum BibleVersion {
+  nvi('NVI', 'Nova Versão Internacional', 'assets/biblia_nvi.json'),
+  arc('ARC', 'Almeida Revista e Corrigida', 'assets/biblia_arc.json');
+
+  const BibleVersion(this.sigla, this.nome, this.asset);
+  final String sigla;
+  final String nome;
+  final String asset;
+}
+
 class _Bible {
   _Bible(this.books);
   final List<List<List<String>>> books; // livro -> capítulo -> versículos
-  static _Bible? _cache;
-  static Future<_Bible> load() async {
-    if (_cache != null) return _cache!;
-    final raw = jsonDecode(await rootBundle.loadString('assets/biblia_arc.json'))
-        as List;
-    _cache = _Bible([
+  static final _cache = <BibleVersion, Future<_Bible>>{};
+  static Future<_Bible> load(BibleVersion v) =>
+      _cache[v] ??= _parse(v).catchError((Object e) {
+        _cache.remove(v);
+        throw e;
+      });
+  static Future<_Bible> _parse(BibleVersion v) async {
+    var txt = await rootBundle.loadString(v.asset);
+    if (txt.startsWith('\uFEFF')) txt = txt.substring(1); // BOM
+    final raw = jsonDecode(txt) as List;
+    return _Bible([
       for (final b in raw)
         [
           for (final c in (b['chapters'] as List))
             [for (final v in (c as List)) v as String]
         ]
     ]);
-    return _cache!;
   }
 }
 
-/// Bíblia Almeida Revista e Corrigida (domínio público), dentro do app.
+/// Bíblia dentro do app, com troca de versão (NVI / ARC).
 class BibliaScreen extends StatefulWidget {
   const BibliaScreen({super.key, this.embedded = false});
   final bool embedded;
@@ -52,7 +66,8 @@ class BibliaScreen extends StatefulWidget {
 }
 
 class _BibliaScreenState extends State<BibliaScreen> {
-  late final Future<_Bible> _f = _Bible.load();
+  BibleVersion _ver = BibleVersion.nvi;
+  late Future<_Bible> _f = _Bible.load(_ver);
   int? _book;
   int? _chap;
   double _size = 17;
@@ -65,6 +80,10 @@ class _BibliaScreenState extends State<BibliaScreen> {
     SharedPreferences.getInstance().then((p) {
       final s = p.getDouble('bible_size');
       if (s != null && mounted) setState(() => _size = s);
+      final v = BibleVersion.values
+          .where((e) => e.name == p.getString('bible_version'))
+          .firstOrNull;
+      if (v != null && v != _ver && mounted) _setVersion(v, save: false);
     });
   }
 
@@ -78,6 +97,28 @@ class _BibliaScreenState extends State<BibliaScreen> {
     setState(() => _size = v.clamp(14, 28));
     SharedPreferences.getInstance().then((p) => p.setDouble('bible_size', _size));
   }
+
+  void _setVersion(BibleVersion v, {bool save = true}) {
+    setState(() {
+      _ver = v;
+      _f = _Bible.load(v);
+    });
+    if (save) {
+      SharedPreferences.getInstance()
+          .then((p) => p.setString('bible_version', v.name));
+    }
+  }
+
+  Widget _versionPicker() => SegmentedButton<BibleVersion>(
+        showSelectedIcon: false,
+        style: const ButtonStyle(visualDensity: VisualDensity.compact),
+        segments: [
+          for (final v in BibleVersion.values)
+            ButtonSegment(value: v, label: Text(v.sigla), tooltip: v.nome),
+        ],
+        selected: {_ver},
+        onSelectionChanged: (s) => _setVersion(s.first),
+      );
 
   void _back() {
     if (_chap != null) {
@@ -127,6 +168,7 @@ class _BibliaScreenState extends State<BibliaScreen> {
                           icon: const Icon(Icons.arrow_back, size: 18),
                           label: Text(_book == null ? 'Voltar' : 'Livros')),
                       const Spacer(),
+                      _versionPicker(),
                       if (_chap != null) ...[
                         IconButton(
                             tooltip: 'Diminuir letra',
@@ -168,8 +210,7 @@ class _BibliaScreenState extends State<BibliaScreen> {
             ),
         ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const PageHeader(
-          title: 'Bíblia', subtitle: 'Almeida Revista e Corrigida (ARC)'),
+      PageHeader(title: 'Bíblia', subtitle: '${_ver.nome} (${_ver.sigla})'),
       TextField(
         controller: _q,
         decoration: InputDecoration(
@@ -191,14 +232,6 @@ class _BibliaScreenState extends State<BibliaScreen> {
         grid(0, 39),
         const SectionTitle('Novo Testamento'),
         grid(39, 66),
-        const SizedBox(height: 24),
-        OutlinedButton.icon(
-          onPressed: () => launchUrl(
-              Uri.parse('https://www.bible.com/pt/versions/129'),
-              mode: LaunchMode.externalApplication),
-          icon: const Icon(Icons.open_in_new, size: 18),
-          label: const Text('Ler na NVI no YouVersion'),
-        ),
       ],
     ]);
   }
@@ -281,7 +314,8 @@ class _BibliaScreenState extends State<BibliaScreen> {
           _chap = ch;
         });
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      PageHeader(title: '${_nomes[_book!]} ${_chap! + 1}'),
+      PageHeader(
+          title: '${_nomes[_book!]} ${_chap! + 1}', subtitle: _ver.sigla),
       for (var i = 0; i < vs.length; i++)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
