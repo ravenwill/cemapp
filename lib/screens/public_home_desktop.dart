@@ -1,13 +1,18 @@
 part of 'public_home.dart';
 
-// ───────────────────── Home do site (desktop, >= 1024px) ─────────────────────
+// ─────────────────────────── Home do site ───────────────────────────
 //
-// Estrutura de site de igreja: barra, hero decorado, faixa "Venha nos visitar"
+// Uma estrutura só para desktop e celular (abaixo de 1024px as seções
+// empilham). Estrutura de site de igreja: barra, hero decorado em largura
+// total, faixa "Venha nos visitar"
 // em tinta, próximos eventos, notícias, índice de páginas, sobre e rodapé.
 // A areia fica no hero, o cacau só nos botões e o café quase preto nas faixas,
 // para a página não virar um bloco marrom só.
 
 const _kMaxW = 1200.0;
+
+/// Abaixo disso as seções do site empilham (celular e tablet em pé).
+bool _narrow(BuildContext c) => MediaQuery.sizeOf(c).width < 1024;
 
 /// Centraliza o conteúdo em até [_kMaxW] com margem lateral mínima.
 class _Contain extends StatelessWidget {
@@ -15,7 +20,8 @@ class _Contain extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
-        final side = math.max(40.0, (c.maxWidth - _kMaxW) / 2);
+        final side =
+            math.max(c.maxWidth < 760 ? 20.0 : 40.0, (c.maxWidth - _kMaxW) / 2);
         return Padding(
           padding: EdgeInsets.symmetric(horizontal: side),
           child: child,
@@ -31,11 +37,12 @@ class _DeskHeading extends StatelessWidget {
   final VoidCallback? onAction;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 28),
+        padding: EdgeInsets.only(bottom: _narrow(context) ? 18 : 28),
         child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Expanded(
             child: Text(title,
-                style: siteFont(48, FontWeight.w700, height: 1, spacing: -.3)),
+                style: siteFont(_narrow(context) ? 36 : 48, FontWeight.w700,
+                    height: 1, spacing: -.3)),
           ),
           if (action != null && onAction != null)
             _ArrowLink(label: action!, onTap: onAction!),
@@ -94,84 +101,135 @@ class _DesktopHome extends StatelessWidget {
   final ValueChanged<Feature?>? onOpen;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-        color: AppColors.siteCanvas,
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            if (onLogin == null)
-              const SizedBox(height: 24)
-            else
-              _Contain(child: _PublicWebBar(onLogin: onLogin)),
-            _Async<_HomeData>(
-              load: _loadHome,
-              builder: (c, d) {
-                final about = d.settings['about_text'] ?? '';
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+  Widget build(BuildContext context) {
+    final narrow = _narrow(context);
+    final gap = SizedBox(height: narrow ? 56 : 96);
+    final user = session.user;
+    final Widget? header = narrow
+        ? _MobileBar(session: session, onLogin: onLogin)
+        : (onLogin == null ? null : _PublicWebBar(onLogin: onLogin));
+    return ColoredBox(
+      color: AppColors.siteCanvas,
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          _Async<_HomeData>(
+            load: _loadHome,
+            builder: (c, d) {
+              final about = d.settings['about_text'] ?? '';
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SiteHero(
+                    fullBleed: true,
+                    maxContent: _kMaxW,
+                    header: header,
+                    tag: 'CEM PERUÍBE',
+                    light: 'ENCONTRO',
+                    bold: 'COM CRISTO',
+                    body: _heroBody(d.settings),
+                    primaryLabel: 'Ver eventos',
+                    onPrimary: () =>
+                        _openSub(c, 'Eventos', const _EventosList()),
+                    secondaryLabel:
+                        _isLive(d.live) ? 'Assistir ao vivo' : 'Como chegar',
+                    onSecondary: () => _isLive(d.live)
+                        ? _open(d.live!['youtube_url'] as String?)
+                        : _openMaps(d.settings),
+                    imageUrl: d.settings['hero_image_url'],
+                  ),
+                  if (_isLive(d.live))
                     _Contain(
-                      child: SiteHero(
-                        tag: 'CEM PERUÍBE',
-                        light: 'ENCONTRO',
-                        bold: 'COM CRISTO',
-                        body: _heroBody(d.settings),
-                        primaryLabel: 'Ver eventos',
-                        onPrimary: () =>
-                            _openSub(c, 'Eventos', const _EventosList()),
-                        secondaryLabel:
-                            _isLive(d.live) ? 'Assistir ao vivo' : 'Como chegar',
-                        onSecondary: () => _isLive(d.live)
-                            ? _open(d.live!['youtube_url'] as String?)
-                            : _openMaps(d.settings),
-                        imageUrl: d.settings['hero_image_url'],
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 16),
+                        child: _LiveBanner(live: d.live!),
                       ),
                     ),
-                    if (_isLive(d.live))
-                      _Contain(
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 16),
-                          child: _LiveBanner(live: d.live!),
-                        ),
-                      ),
-                    const SizedBox(height: 72),
-                    _VisitBand(settings: d.settings, live: d.live),
-                    if (session.user != null) ...[
-                      const SizedBox(height: 96),
-                      _Contain(
-                          child: _MemberArea(
-                              user: session.user!, onOpen: onOpen, desk: true)),
-                    ],
-                    if (d.news.isNotEmpty) ...[
-                      const SizedBox(height: 96),
-                      _Contain(child: _DeskNews(items: d.news)),
-                    ],
-                    const SizedBox(height: 96),
-                    const _Contain(child: _ExploreIndex()),
-                    if (d.campaign != null) ...[
-                      const SizedBox(height: 96),
-                      _Contain(
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              const _DeskHeading('Dia de Yakisoba'),
-                              _YakisobaCard(
-                                  campaign: d.campaign!, session: session),
-                            ]),
-                      ),
-                    ],
-                    if (about.isNotEmpty) ...[
-                      const SizedBox(height: 96),
-                      _Contain(child: _DeskAbout(text: about)),
-                    ],
-                    const SizedBox(height: 112),
-                    _DeskFooter(settings: d.settings, onLogin: onLogin),
+                  _VisitBand(settings: d.settings, live: d.live),
+                  if (user != null) ...[
+                    gap,
+                    _Contain(
+                        child: _MemberArea(
+                            user: user, onOpen: onOpen, desk: !narrow)),
                   ],
-                );
-              },
+                  if (d.news.isNotEmpty) ...[
+                    gap,
+                    _Contain(
+                        child: narrow
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                    const _DeskHeading('Notícias'),
+                                    _NewsCarousel(items: d.news),
+                                  ])
+                            : _DeskNews(items: d.news)),
+                  ],
+                  gap,
+                  const _Contain(child: _ExploreIndex()),
+                  if (d.campaign != null) ...[
+                    gap,
+                    _Contain(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const _DeskHeading('Dia de Yakisoba'),
+                            _YakisobaCard(
+                                campaign: d.campaign!, session: session),
+                          ]),
+                    ),
+                  ],
+                  if (about.isNotEmpty) ...[
+                    gap,
+                    _Contain(child: _DeskAbout(text: about)),
+                  ],
+                  SizedBox(height: narrow ? 64 : 112),
+                  _DeskFooter(settings: d.settings, onLogin: onLogin),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Barra do topo no celular, dentro do hero.
+class _MobileBar extends StatelessWidget {
+  const _MobileBar({required this.session, this.onLogin});
+  final AppSession session;
+  final VoidCallback? onLogin;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(0, 8, 0, 20),
+        child: Row(children: [
+          const BrandMark(size: 38),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text('CEM PERUÍBE',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: siteFont(22, FontWeight.w600, spacing: .4)),
+          ),
+          if (session.user != null)
+            const HeaderActions()
+          else
+            const ThemeToggle(),
+          if (onLogin != null) ...[
+            const SizedBox(width: 8),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 44),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                  padding: const EdgeInsets.symmetric(horizontal: 18)),
+              onPressed: onLogin,
+              child: Text('Entrar',
+                  style: siteFont(19, FontWeight.w500,
+                      color: AppColors.siteOnAccent)),
             ),
           ],
-        ),
+        ]),
       );
 }
 
@@ -191,6 +249,42 @@ class _VisitBand extends StatelessWidget {
     final address = settings['address'] ?? '';
     final liveNow = _isLive(live);
     final ig = settings['instagram_url'] ?? '';
+    final narrow = _narrow(context);
+    final hs = narrow ? 48.0 : 64.0;
+    final title = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('VENHA NOS',
+          style: siteFont(hs, FontWeight.w300, color: on, spacing: 2, height: 1)),
+      Text('VISITAR', style: siteFont(hs, FontWeight.w800, color: on, height: 1)),
+    ]);
+    final services = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      for (var i = 0; i < times.length; i++)
+        _ServiceRow(
+          text: times[i],
+          tag: next?.$1 == i ? next!.$2 : null,
+          first: i == 0,
+          narrow: narrow,
+        ),
+    ]);
+    final where = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Onde estamos',
+          style: siteFont(22, FontWeight.w600, color: soft, spacing: .3)),
+      const SizedBox(height: 10),
+      Text(address, style: const TextStyle(fontSize: 18, height: 1.5, color: on)),
+      const SizedBox(height: 28),
+      Wrap(spacing: 12, runSpacing: 12, children: [
+        _BandButton(
+          label: liveNow ? 'Assistir ao vivo' : 'Como chegar',
+          filled: true,
+          onTap: liveNow
+              ? () => _open(live!['youtube_url'] as String?)
+              : () => _openMaps(settings),
+        ),
+        if (liveNow)
+          _BandButton(label: 'Como chegar', onTap: () => _openMaps(settings))
+        else if (ig.isNotEmpty)
+          _BandButton(label: 'Instagram', onTap: () => _open(ig)),
+      ]),
+    ]);
     return ColoredBox(
       color: AppColors.siteBand,
       child: Stack(children: [
@@ -198,67 +292,19 @@ class _VisitBand extends StatelessWidget {
             child: CustomPaint(painter: _BandDeco(AppColors.siteBandAccent))),
         _Contain(
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 80),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(
-                flex: 4,
-                child: Column(
+            padding: EdgeInsets.symmetric(vertical: narrow ? 56 : 80),
+            child: narrow
+                ? Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('VENHA NOS',
-                          style: siteFont(64, FontWeight.w300,
-                              color: on, spacing: 2, height: 1)),
-                      Text('VISITAR',
-                          style: siteFont(64, FontWeight.w800,
-                              color: on, height: 1)),
-                    ]),
-              ),
-              const SizedBox(width: 48),
-              Expanded(
-                flex: 5,
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (var i = 0; i < times.length; i++)
-                        _ServiceRow(
-                          text: times[i],
-                          tag: next?.$1 == i ? next!.$2 : null,
-                          first: i == 0,
-                        ),
-                    ]),
-              ),
-              const SizedBox(width: 56),
-              Expanded(
-                flex: 4,
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Onde estamos',
-                          style: siteFont(22, FontWeight.w600,
-                              color: soft, spacing: .3)),
-                      const SizedBox(height: 10),
-                      Text(address,
-                          style: const TextStyle(
-                              fontSize: 18, height: 1.5, color: on)),
-                      const SizedBox(height: 28),
-                      Wrap(spacing: 12, runSpacing: 12, children: [
-                        _BandButton(
-                          label: liveNow ? 'Assistir ao vivo' : 'Como chegar',
-                          filled: true,
-                          onTap: liveNow
-                              ? () => _open(live!['youtube_url'] as String?)
-                              : () => _openMaps(settings),
-                        ),
-                        if (liveNow)
-                          _BandButton(
-                              label: 'Como chegar',
-                              onTap: () => _openMaps(settings))
-                        else if (ig.isNotEmpty)
-                          _BandButton(label: 'Instagram', onTap: () => _open(ig)),
-                      ]),
-                    ]),
-              ),
-            ]),
+                    children: [title, const SizedBox(height: 28), services,
+                      const SizedBox(height: 36), where])
+                : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(flex: 4, child: title),
+                    const SizedBox(width: 48),
+                    Expanded(flex: 5, child: services),
+                    const SizedBox(width: 56),
+                    Expanded(flex: 4, child: where),
+                  ]),
           ),
         ),
       ]),
@@ -268,10 +314,12 @@ class _VisitBand extends StatelessWidget {
 
 /// "Quinta, 20h às 21h30" vira dia grande + horário.
 class _ServiceRow extends StatelessWidget {
-  const _ServiceRow({required this.text, this.tag, this.first = false});
+  const _ServiceRow(
+      {required this.text, this.tag, this.first = false, this.narrow = false});
   final String text;
   final String? tag;
   final bool first;
+  final bool narrow;
   @override
   Widget build(BuildContext context) {
     const on = AppColors.siteOnBand;
@@ -280,21 +328,22 @@ class _ServiceRow extends StatelessWidget {
     final hours = i > 0 ? text.substring(i + 1).trim() : '';
     final plural = day.endsWith('s') ? day : '${day}s';
     return Container(
-      padding: EdgeInsets.fromLTRB(0, first ? 0 : 22, 0, 22),
+      padding: EdgeInsets.fromLTRB(0, first ? 0 : (narrow ? 16 : 22), 0, narrow ? 16 : 22),
       decoration: BoxDecoration(
         border: Border(
             bottom: BorderSide(color: on.withValues(alpha: .18))),
       ),
       child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
         SizedBox(
-          width: 160,
+          width: narrow ? 136 : 160,
           child: Text(plural,
-              style: siteFont(40, FontWeight.w700, color: on, height: 1)),
+              style: siteFont(narrow ? 30 : 40, FontWeight.w700, color: on, height: 1)),
         ),
         Expanded(
           child: Text(hours,
               softWrap: false,
-              style: siteFont(26, FontWeight.w400, color: on, height: 1.1)),
+              overflow: TextOverflow.fade,
+              style: siteFont(narrow ? 21 : 26, FontWeight.w400, color: on, height: 1.1)),
         ),
         if (tag != null) ...[
           const SizedBox(width: 12),
@@ -538,6 +587,16 @@ class _ExploreIndex extends StatelessWidget {
           () => Navigator.of(context)
               .push(MaterialPageRoute(builder: (_) => const BibliaScreen()))),
     ];
+    if (_narrow(context)) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const _DeskHeading('Explore'),
+        Divider(height: 1, color: AppColors.border),
+        for (final x in items) ...[
+          _ExploreItem(title: x.$1, text: x.$2, onTap: x.$3, compact: true),
+          Divider(height: 1, color: AppColors.border),
+        ],
+      ]);
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const _DeskHeading('Explore'),
       Container(
@@ -562,10 +621,15 @@ class _ExploreIndex extends StatelessWidget {
 }
 
 class _ExploreItem extends StatefulWidget {
-  const _ExploreItem({required this.title, required this.text, required this.onTap});
+  const _ExploreItem(
+      {required this.title,
+      required this.text,
+      required this.onTap,
+      this.compact = false});
   final String title;
   final String text;
   final VoidCallback onTap;
+  final bool compact;
   @override
   State<_ExploreItem> createState() => _ExploreItemState();
 }
@@ -587,12 +651,15 @@ class _ExploreItemState extends State<_ExploreItem> {
             duration: const Duration(milliseconds: 220),
             curve: kEase,
             color: _h ? AppColors.siteBg.withValues(alpha: .55) : Colors.transparent,
-            padding: const EdgeInsets.fromLTRB(22, 26, 22, 28),
+            padding: widget.compact
+                ? const EdgeInsets.fromLTRB(4, 18, 4, 18)
+                : const EdgeInsets.fromLTRB(22, 26, 22, 28),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(
                   child: Text(widget.title,
-                      style: siteFont(32, FontWeight.w700, height: 1)),
+                      style: siteFont(widget.compact ? 28 : 32, FontWeight.w700,
+                          height: 1)),
                 ),
                 AnimatedSlide(
                   duration: const Duration(milliseconds: 220),
@@ -601,7 +668,7 @@ class _ExploreItemState extends State<_ExploreItem> {
                   child: Icon(Icons.arrow_forward, size: 22, color: ink),
                 ),
               ]),
-              const SizedBox(height: 12),
+              SizedBox(height: widget.compact ? 6 : 12),
               Text(widget.text,
                   style: TextStyle(
                       fontSize: 15,
@@ -621,7 +688,14 @@ class _DeskAbout extends StatelessWidget {
   const _DeskAbout({required this.text});
   final String text;
   @override
-  Widget build(BuildContext context) => Row(
+  Widget build(BuildContext context) => _narrow(context)
+      ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const _DeskHeading('Sobre a CEM'),
+          Text(text,
+              style: TextStyle(
+                  fontSize: 17, height: 1.6, color: AppColors.siteInk)),
+        ])
+      : Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
@@ -666,55 +740,54 @@ class _DeskFooter extends StatelessWidget {
           child: Text(t, style: siteFont(20, FontWeight.w600, color: soft, spacing: .4)),
         );
     const body = TextStyle(fontSize: 16, height: 1.6, color: on);
+    final narrow = _narrow(context);
+    final brand = Row(children: [
+      const BrandMark(
+          size: 52, background: AppColors.siteOnBand, stroke: Color(0xFF2A2927)),
+      const SizedBox(width: 14),
+      Text('CEM PERUÍBE',
+          style: siteFont(30, FontWeight.w700, color: on, spacing: .5)),
+    ]);
+    final cultos = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      head('Cultos'),
+      for (final t in times) Text(t, style: body),
+    ]);
+    final endereco = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      head('Endereço'),
+      Text(address, style: body),
+      const SizedBox(height: 8),
+      _ArrowLink(label: 'Como chegar', color: on, onTap: () => _openMaps(settings)),
+    ]);
+    final redes = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      head('Redes'),
+      if (ig.isNotEmpty)
+        _ArrowLink(label: 'Instagram', color: on, onTap: () => _open(ig)),
+      if (wa.isNotEmpty)
+        _ArrowLink(label: 'WhatsApp', color: on, onTap: () => _open(wa)),
+    ]);
     return ColoredBox(
       color: AppColors.siteBand,
       child: _Contain(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(0, 64, 0, 28),
+          padding: EdgeInsets.fromLTRB(0, narrow ? 48 : 64, 0, 28),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(
-                flex: 4,
-                child: Row(children: [
-                  const BrandMark(
-                      size: 52,
-                      background: AppColors.siteOnBand,
-                      stroke: Color(0xFF2A2927)),
-                  const SizedBox(width: 14),
-                  Text('CEM PERUÍBE',
-                      style: siteFont(30, FontWeight.w700, color: on, spacing: .5)),
-                ]),
-              ),
-              Expanded(
-                flex: 3,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  head('Cultos'),
-                  for (final t in times) Text(t, style: body),
-                ]),
-              ),
-              Expanded(
-                flex: 3,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  head('Endereço'),
-                  Text(address, style: body),
-                  const SizedBox(height: 8),
-                  _ArrowLink(
-                      label: 'Como chegar',
-                      color: on,
-                      onTap: () => _openMaps(settings)),
-                ]),
-              ),
-              Expanded(
-                flex: 2,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  head('Redes'),
-                  if (ig.isNotEmpty)
-                    _ArrowLink(label: 'Instagram', color: on, onTap: () => _open(ig)),
-                  if (wa.isNotEmpty)
-                    _ArrowLink(label: 'WhatsApp', color: on, onTap: () => _open(wa)),
-                ]),
-              ),
-            ]),
+            if (narrow)
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                brand,
+                const SizedBox(height: 32),
+                cultos,
+                const SizedBox(height: 24),
+                endereco,
+                const SizedBox(height: 24),
+                redes,
+              ])
+            else
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(flex: 4, child: brand),
+                Expanded(flex: 3, child: cultos),
+                Expanded(flex: 3, child: endereco),
+                Expanded(flex: 2, child: redes),
+              ]),
             const SizedBox(height: 48),
             Divider(height: 1, color: on.withValues(alpha: .16)),
             const SizedBox(height: 20),
