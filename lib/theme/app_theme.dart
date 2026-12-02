@@ -50,6 +50,14 @@ class AppColors {
   static Color get siteInk => dark ? const Color(0xFFFDF0E4) : const Color(0xFF2A2927);
   static Color get siteAccent => dark ? primary : const Color(0xFF6F5B4D);
   static Color get siteOnAccent => dark ? onPrimary : const Color(0xFFFFFFFF);
+  /// Fundo da home do site: creme mais claro, para a areia e o cacau
+  /// aparecerem como destaque e não como cor de tudo.
+  static Color get siteCanvas => dark ? const Color(0xFF1A1613) : const Color(0xFFFFF9F2);
+  /// Faixa de tinta (visita e rodapé): o café quase preto da marca.
+  static Color get siteBand => dark ? const Color(0xFF120E0B) : const Color(0xFF2A2927);
+  static const siteOnBand = Color(0xFFFDF0E4);
+  static const siteOnBandMuted = Color(0xFFDCC3A9);
+  static const siteBandAccent = Color(0xFFE3C9B0);
 
   // Compatibilidade com nomes antigos
   static Color get brown => primarySoft;
