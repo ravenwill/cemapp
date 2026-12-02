@@ -64,7 +64,7 @@ class _CemAppState extends State<CemApp> with WidgetsBindingObserver {
         builder: (context, _) => MaterialApp(
           // A chave refaz a árvore inteira ao trocar claro/escuro.
           key: ValueKey('${AppColors.dark}-${AppColors.warm}'),
-          title: 'CEMAPP',
+          title: 'CEM Peruíbe',
           debugShowCheckedModeBanner: false,
           locale: const Locale('pt', 'BR'),
           supportedLocales: const [Locale('pt', 'BR')],
