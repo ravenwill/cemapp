@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -11,6 +13,9 @@ import 'widgets/glass.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Web: liga a árvore de acessibilidade desde o início, para leitores de tela
+  // e buscadores lerem o texto (o Flutter desenha em canvas).
+  if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
   await ThemeController.instance.load();
   await Supabase.initialize(
     url: SupabaseConfig.url,

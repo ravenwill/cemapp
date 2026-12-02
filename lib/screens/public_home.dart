@@ -86,27 +86,45 @@ class _HomeData {
   final Map<String, dynamic>? campaign;
 }
 
+/// Dados mínimos da igreja, usados enquanto o banco não responde ou se ele falhar,
+/// para o visitante sempre ver quando e onde é o culto.
+const _fallbackSettings = <String, String>{
+  'address': 'Av. Padre Anchieta, 3793 - Cidade Nova, Peruíbe - SP, 11750-000',
+  'service_times': 'Quinta, 20h às 21h30|Domingo, 19h às 21h',
+  'instagram_url': 'https://www.instagram.com/cemchurchperuibe/',
+};
+
 Future<_HomeData> _loadHome() async {
+  const wait = Duration(seconds: 8);
+  Future<T> q<T>(Future<T> f, T fallback) =>
+      _safe<T>(f.timeout(wait), fallback);
   final r = await Future.wait<dynamic>([
-    _db.from('site_settings').select(),
-    _db
-        .from('news')
-        .select()
-        .eq('published', true)
-        .order('position')
-        .order('published_at', ascending: false)
-        .limit(8),
-    _db.from('live_settings').select().maybeSingle(),
-    _db
-        .from('yakisoba_campaigns')
-        .select()
-        .eq('status', 'aberta')
-        .gt('order_deadline', DateTime.now().toUtc().toIso8601String())
-        .order('sale_date')
-        .limit(1),
+    q<List>(_db.from('site_settings').select(), []),
+    q<List>(
+        _db
+            .from('news')
+            .select()
+            .eq('published', true)
+            .order('position')
+            .order('published_at', ascending: false)
+            .limit(8),
+        []),
+    q<Map<String, dynamic>?>(_db.from('live_settings').select().maybeSingle(), null),
+    q<List>(
+        _db
+            .from('yakisoba_campaigns')
+            .select()
+            .eq('status', 'aberta')
+            .gt('order_deadline', DateTime.now().toUtc().toIso8601String())
+            .order('sale_date')
+            .limit(1),
+        []),
   ]);
   final settings = {
-    for (final s in (r[0] as List)) s['key'] as String: (s['value'] as String?) ?? ''
+    ..._fallbackSettings,
+    for (final s in (r[0] as List))
+      if (((s['value'] as String?) ?? '').trim().isNotEmpty)
+        s['key'] as String: s['value'] as String,
   };
   final camps = (r[3] as List).cast<Map<String, dynamic>>();
   return _HomeData(
